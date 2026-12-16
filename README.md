@@ -1,11 +1,66 @@
 # Leaf Image Processing
 
-Course project by .
+Digital Image Processing course project on PlantVillage apple leaves. It measures
+how well classical color and texture descriptors separate three diseases (apple
+scab, black rot and cedar apple rust) from the remaining classes.
 
-A Digital Image Processing project on PlantVillage apple leaf images. The
-current batch pipeline performs **denoising -> leaf segmentation -> morphology
--> shape/color/texture extraction -> classification**. Sobel and Canny remain
-exploratory visual analyses in the notebook and are not classifier inputs.
+**Final version:** [`notebooks/apple_leaf_lab.ipynb`](notebooks/apple_leaf_lab.ipynb)
+([open in Colab](https://colab.research.google.com/github/MatheoDavalos/DIP_Project/blob/main/notebooks/apple_leaf_lab.ipynb)).
+The notebook text is in Portuguese. The file is large, so GitHub may not render it.
+
+## Final Pipeline
+
+1. **Leaf mask:** 5x5 Gaussian filter (sigma 1), excess green (2G - R - B), Otsu
+   threshold, 7x7 closing, 3x3 opening, filling of holes under 1,000 pixels and
+   selection of the largest component.
+2. **Color:** median saturation and value, warm HSV area, and low chromatic
+   excess-green area, all measured inside the mask on the original photograph.
+3. **Texture:** leaf aligned by PCA and scaled to 168 pixels; masked GLCM with 32
+   gray levels, distances 1, 2 and 4, four directions and six properties
+   (18 features).
+4. **Classification:** one RBF SVM per disease, evaluated with 5x5 nested
+   cross-validation. Byte-identical copies always stay in the same fold. Features,
+   C and the decision threshold are chosen in the inner folds only.
+
+## Final Results
+
+Mean of the five outer folds, color and texture combined:
+
+| Disease | Accuracy | Precision | Recall | F1 | ROC AUC | Average precision |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Apple scab | 90.3% | 81.8% | 66.0% | 72.9% | 0.936 | 0.820 |
+| Black rot | 94.2% | 86.0% | 84.2% | 85.0% | 0.974 | 0.915 |
+| Cedar apple rust | 98.6% | 91.4% | 92.4% | 91.9% | 0.994 | 0.964 |
+
+Accuracy by feature group:
+
+| Disease | Color | Texture | Both |
+| --- | ---: | ---: | ---: |
+| Apple scab | 80.8% | 86.0% | 90.3% |
+| Black rot | 86.2% | 86.6% | 94.2% |
+| Cedar apple rust | 94.4% | 94.9% | 98.6% |
+
+Scab is the hardest class: 216 of its 630 photographs were missed. A model that
+always answers "no" would already reach 80.1% accuracy for scab, 80.4% for black
+rot and 91.3% for rust, so accuracy must be read together with recall.
+
+The tables in [`outputs/final`](outputs/final) were exported from the saved output
+of the notebook (three decimals):
+
+- `summary.csv`: mean and standard deviation per disease and feature group.
+- `folds.csv`: selected features, C, threshold and scores in each outer fold.
+- `confusion_counts.csv`: pooled counts (VP, FN, FP and VN are TP, FN, FP and TN).
+- `positive_answers.csv`: how many of the three classifiers answered "yes" per photograph.
+- `warm_tone_flags.csv`: exploratory yes/no warm-color rules.
+
+Other library versions can change individual predictions. A full rerun with the
+pinned `requirements.txt` on Python 3.10 found 413 instead of 414 scab leaves and 86
+instead of 85 black rot false positives; the other hits and errors were identical.
+
+**Limits.** Images were inspected during development and the full collection was
+reused, so these results are exploratory. Grouping detects only identical files,
+not different photographs of the same leaf. There are no annotated lesion masks and
+no field photographs.
 
 ## Repository Structure
 
@@ -21,20 +76,23 @@ DIP_Project/
     report_results.py         # Figures derived from saved experiment artifacts
     compare_texture_descriptors.py  # Development-only GLCM/LBP comparison
   notebooks/
-    apple_leaf_analysis.ipynb # Demonstration and exploratory analysis
+    apple_leaf_lab.ipynb      # Final version: segmentation to classification
+    apple_leaf_analysis.ipynb # Earlier demonstration and exploratory analysis
   data/
     samples/                  # Four demonstration images and their provenance
     download_manifest.json    # Pinned source, file sizes and SHA-256 checksums
     raw/                      # Optional full dataset; ignored by Git
   outputs/
+    final/                    # Result tables of the final notebook
     glcm.csv                  # Detailed exploratory GLCM results
     glcm_summary.csv          # Per-class exploratory GLCM summary
 ```
 
-The notebook keeps the original instructional workflow and imports shared image
-processing functions. The reproducible full-dataset experiment is implemented
-in `scripts/`; there is no dependency on ImageJ or on a local `leaf_analysis`
-package.
+`apple_leaf_lab.ipynb` is self-contained. The earlier notebook,
+`apple_leaf_analysis.ipynb`, and the batch experiment in `scripts/` belong to a
+previous stage of the project. They are kept for reference and are not the source
+of the final results. There is no dependency on ImageJ or on a local
+`leaf_analysis` package.
 
 ## Setup and Execution
 
@@ -51,18 +109,21 @@ it with `.venv\Scripts\Activate.ps1` in PowerShell (not verified on Windows).
 
 To run the notebook:
 
-1. Open the project folder and `notebooks/apple_leaf_analysis.ipynb`.
+1. Open the project folder and `notebooks/apple_leaf_lab.ipynb`.
 2. Select the Python interpreter inside `.venv`.
 3. Restart the kernel and run the notebook from top to bottom.
 4. Save the notebook to retain its figures and tables.
 
+The final notebook downloads the 3,171 original images on the first run if they are
+not already in `data/raw/`. A complete run takes about 7 minutes.
+
 For a terminal execution on Linux:
 
 ```bash
-.venv/bin/python -m jupyter nbconvert --to notebook --execute --inplace notebooks/apple_leaf_analysis.ipynb
+.venv/bin/python -m jupyter nbconvert --to notebook --execute --inplace notebooks/apple_leaf_lab.ipynb
 ```
 
-To run a complete experiment, first restore the full dataset, then use a new
+To run the earlier batch experiment, first restore the full dataset, then use a new
 output directory. Each protected stage refuses silent replacement:
 
 ```bash
@@ -85,16 +146,16 @@ python -m scripts.compare_texture_descriptors \
   --output outputs/texture_comparison.csv
 ```
 
-## Workflow and Configuration
+## Earlier Workflow and Configuration
 
-The notebook demonstration:
+This section describes the previous stage. The earlier notebook:
 
 1. Loads one image per class and the embedded denoising snapshot.
 2. Compares median, bilateral and Gaussian denoising.
 3. Applies Sobel and Canny independently for contour inspection.
 4. Applies GLCM to configured grayscale ROIs.
 
-The full experiment:
+The earlier batch experiment:
 
 1. Verifies image hashes, groups known duplicates and creates fixed calibration,
    development and test partitions.
@@ -116,7 +177,7 @@ thresholds, ROI coordinates and GLCM levels/distances/angles.
 `MOSTRAR_HISTORICOS=False` leaves the separate NLM/BM3D functions available
 without executing those optional historical comparisons.
 
-## Interpretation Limits
+## Interpretation Limits of the Earlier Stage
 
 - The frozen denoising snapshot is dated 2026-09-21 16:39 UTC. Its
   MSE/PSNR/SSIM values concern synthetic noise and do not establish the best
@@ -130,7 +191,7 @@ without executing those optional historical comparisons.
 - Performance on the controlled collection does not demonstrate agronomic
   diagnosis or generalization to field photographs.
 
-## Exploratory GLCM Results
+## Earlier Exploratory GLCM Results
 
 The committed [summary CSV](outputs/glcm_summary.csv) contains the following
 values (rounded to four decimals). Each row represents **one image and one
@@ -157,7 +218,7 @@ Only the **four demonstration images** in `data/samples/` are versioned as
 dataset inputs. They are sufficient for the notebook demonstration. The
 [sample notes](data/samples/README.md) document their provenance and SHA-256
 checksums. The full dataset is restored to `data/raw/`, ignored by Git, and is
-required for the batch classification experiment.
+required for the final notebook and the batch experiment.
 
 To restore the unaugmented apple subset using Python's standard library:
 

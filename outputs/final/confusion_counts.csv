@@ -1,0 +1,4 @@
+doenca,positivas,VP,FN,FP,VN,acuracia,sensibilidade
+apple_scab,630,414,216,93,2448,0.903,0.657
+black_rot,621,523,98,85,2465,0.942,0.842
+cedar_apple_rust,275,253,22,22,2874,0.986,0.920
