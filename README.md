@@ -4,9 +4,9 @@ Digital Image Processing course project on PlantVillage apple leaves. It measure
 how well classical color and texture descriptors separate three diseases (apple
 scab, black rot and cedar apple rust) from the remaining classes.
 
-**Final version:** [`notebooks/apple_leaf_lab.ipynb`](notebooks/apple_leaf_lab.ipynb)
-([open in Colab](https://colab.research.google.com/github/MatheoDavalos/DIP_Project/blob/main/notebooks/apple_leaf_lab.ipynb)).
-The notebook text is in Portuguese. The file is large, so GitHub may not render it.
+**Final version:** [`notebooks/apple_leaf_lab.ipynb`](notebooks/apple_leaf_lab.ipynb).
+The notebook text is in Portuguese. The file is large, so GitHub may not render it;
+in that case, clone the repository and open it in VS Code or Jupyter.
 
 ## Final Pipeline
 
@@ -56,6 +56,9 @@ of the notebook (three decimals):
 Other library versions can change individual predictions. A full rerun with the
 pinned `requirements.txt` on Python 3.10 found 413 instead of 414 scab leaves and 86
 instead of 85 black rot false positives; the other hits and errors were identical.
+Newer scikit-learn releases assign photographs to folds differently: with version
+1.10, scab recall rose to 72.4% and rust recall fell to 88.4%. Use the pinned
+versions to reproduce the reported results.
 
 **Limits.** Images were inspected during development and the full collection was
 reused, so these results are exploratory. Grouping detects only identical files,
